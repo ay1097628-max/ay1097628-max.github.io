@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chhat Runner</title>
+<style>
+body{margin:0;background:#171226;color:#efe9ff;font-family:sans-serif;text-align:center;padding:16px;user-select:none}
+canvas{width:100%;max-width:640px;border-radius:12px;touch-action:none}
+</style>
+</head>
+<body>
+<h1>Chhat Runner</h1>
+<canvas id="c" width="400" height="300"></canvas>
+<p>Tap karke kudo. Hawa mein dobara tap karo to double jump.</p>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),G=240;
+let best=0;try{best=+localStorage.getItem('best')||0}catch(e){}
+let y,v,jumps,obs,coins,got,dist,speed,gap,state='start',last=0,overAt=0,au;
+function beep(f,t){
+  try{au=au||new AudioContext();const o=au.createOscillator(),g=au.createGain();
+  o.frequency.value=f;g.gain.value=.08;o.connect(g);g.connect(au.destination);
+  o.start();o.stop(au.currentTime+t)}catch(e){}
+}
+function reset(){y=G;v=0;jumps=0;obs=[];coins=[];got=0;dist=0;speed=220;gap=200}
+reset();
+function score(){return Math.floor(dist)+got*25}
+c.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  if(state!=='run'){if(performance.now()-overAt<600)return;reset();state='run';return}
+  if(jumps<2){v=-500;jumps++;beep(jumps===1?440:620,.08)}
+});
+function rect(a,b,w,h,col){x.fillStyle=col;x.fillRect(a,b,w,h)}
+function loop(t){
+  const d=Math.min((t-last)/1000,.033);last=t;
+  if(state==='run'){
+    v+=1500*d;y=Math.min(G,y+v*d);if(y===G){v=0;jumps=0}
+    speed+=5*d;dist+=10*d;gap-=speed*d;
+    if(gap<=0){
+      const drone=dist>15&&Math.random()<.25;
+      obs.push(drone?{x:420,y:G-90,w:34,h:20,drone:true}:{x:420,y:G-40,w:26+Math.random()*16,h:40});
+      gap=speed*(1+Math.random()*.6);
+      coins.push({x:420+gap/2,y:G-30-Math.random()*90});
+    }
+    obs.forEach(o=>o.x-=speed*d);coins.forEach(k=>k.x-=speed*d);
+    obs=obs.filter(o=>o.x>-60);
+    coins=coins.filter(k=>{
+      if(Math.abs(k.x-64)<18&&k.y>y-56&&k.y<y+8){got++;beep(990,.1);return false}
+      return k.x>-20;
+    });
+    if(obs.some(o=>o.x<72&&o.x+o.w>56&&y>o.y+4&&y-44<o.y+o.h)){
+      state='over';overAt=performance.now();beep(120,.4);
+      best=Math.max(best,score());
+      try{localStorage.setItem('best',best)}catch(e){}
+    }
+  }
+  const night=Math.floor(dist/300)%2;
+  rect(0,0,400,300,night?'#1d2350':'#ff9f6b');rect(0,110,400,130,night?'#343a75':'#e8698a');
+  x.fillStyle=night?'#f4f1ff':'#ffd86b';x.beginPath();x.arc(310,90,30,0,7);x.fill();
+  for(let i=0;i<8;i++){const bx=((i*70-dist*4)%560+560)%560-70;rect(bx,150+(i*37)%50,52,100,'#6b3f78')}
+  rect(0,G,400,60,'#2a1f45');rect(0,G,400,5,'#c9b6e8');
+  obs.forEach(o=>{
+    if(o.drone){rect(o.x,o.y+6,o.w,14,'#14101f');rect(o.x-4,o.y,o.w+8,3,'#4fd1c5')}
+    else{rect(o.x,o.y,o.w,o.h,'#14101f');rect(o.x-2,o.y,o.w+4,6,'#4fd1c5')}
+  });
+  coins.forEach(k=>{x.fillStyle='#ffe14d';x.beginPath();x.arc(k.x,k.y,8,0,7);x.fill()});
+  const s=state==='run'&&y===G?Math.sin(dist*2)*8:6;
+  rect(54,y-34,20,22,'#fff3d6');rect(57,y-46,14,12,'#8a4b32');
+  rect(60-s,y-12,6,12,'#14101f');rect(62+s,y-12,6,12,'#14101f');
+  x.fillStyle='#fff';x.font='bold 18px sans-serif';x.textAlign='left';
+  x.fillText('Score '+score(),12,26);x.fillText('Coins '+got,12,48);x.fillText('Best '+best,12,70);
+  if(state!=='run'){
+    rect(60,100,280,76,'#2a1f45');x.fillStyle='#fff';x.textAlign='center';
+    x.fillText(state==='over'?'Game over!':'Daudne ke liye taiyaar?',200,130);
+    x.fillText('Tap karke shuru karo',200,158);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
